@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Портал законов и игроков</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+*{ margin:0; padding:0; box-sizing:border-box; font-family:Arial,sans-serif; }
+body{ background:#090b12; color:white; min-height:100vh; padding:30px; position: relative; }
+
+#banScreen {
+    position: fixed; top:0; left:0; width:100%; height:100%; background:#05070c;
+    z-index: 9999; display: none; flex-direction: column; justify-content: center; align-items: center; gap: 20px;
+}
+#banScreen h1 { color: #ff4a4a; font-size: 40px; }
+
+.top{ display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; gap:10px; flex-wrap:wrap; }
+.logo{ font-size:28px; font-weight:bold; }
+.nav-menu { display:flex; gap:15px; margin-bottom:25px; flex-wrap:wrap; }
+.nav-btn { background:#171d2b; border:2px solid #222b3d; color:white; padding:10px 20px; border-radius:10px; cursor:pointer; font-weight:bold; transition:all 0.2s; text-decoration:none; display:inline-flex; align-items:center; }
+.nav-btn:hover { background:#222b3d; border-color:#e96d83; }
+.nav-btn.active { background:#e96d83; border-color:#e96d83; }
+
+.right-buttons { display:flex; gap:15px; align-items:center; position: relative; }
+.add-btn{ background:#e96d83; border:none; padding:12px 20px; color:white; border-radius:10px; cursor:pointer; display:none; font-weight:bold; }
+
+.avatar-btn {
+    width: 45px; height: 45px; background: #171d2b; border: 2px solid #222b3d;
+    border-radius: 50%; cursor: pointer; display: flex; justify-content: center; align-items: center;
+    font-size: 20px; color: #ff8da0; transition: all 0.2s; user-select: none;
+}
+.avatar-btn:hover { border-color: #e96d83; background: #222b3d; }
+
+.user-dropdown {
+    position: absolute; top: 55px; right: 0; background: #111625;
+    border: 2px solid #222b3d; border-radius: 12px; width: 220px; padding: 10px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.5); display: none; flex-direction: column; gap: 5px; z-index: 500;
+}
+.user-dropdown.active { display: flex; }
+.dropdown-info { font-size: 13px; color: #a0a5b5; padding: 5px 10px; border-bottom: 1px solid #222b3d; margin-bottom: 5px; font-weight: bold; }
+.dropdown-item {
+    padding: 10px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: bold; transition: 0.2s;
+}
+.dropdown-item:hover { background: #171d2b; color: #e96d83; }
+
+.search{ width:100%; padding:15px; border:none; border-radius:10px; background:#11141f; color:white; margin-bottom:30px; }
+.columns{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:20px; }
+.column{ background:#0f1420; padding:15px; border-radius:15px; }
+.column h2{ text-align:center; margin-bottom:15px; color:#ff8da0; }
+.card{ background:#171d2b; padding:15px; border-radius:10px; margin-bottom:10px; position:relative; border-left:4px solid #e96d83; }
+.card-title{ color:white; font-weight:bold; margin-bottom:5px; font-size:16px; padding-right:45px; }
+.actions { position:absolute; top:10px; right:10px; display:flex; gap:8px; }
+.edit-btn, .delete-btn { cursor:pointer; font-size:16px; user-select:none; }
+.edit-btn:hover, .delete-btn:hover { opacity: .7; }
+
+.profile-table { width: 100%; border-collapse: collapse; background: #0f1420; border-radius: 15px; overflow: hidden; }
+.profile-table th, .profile-table td { padding: 15px; text-align: left; border-bottom: 1px solid #222b3d; }
+.profile-table th { background: #111625; color: #ff8da0; font-weight: bold; }
+.profile-table tr:hover { background: #141b2b; }
+.ban-action-btn { background: #ff4a4a; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: bold; }
+.ban-action-btn.unban { background: #4aff4a; color: black; }
+
+.modal-overlay {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(5, 7, 12, 0.85);
+    backdrop-filter: blur(8px); display: flex; justify-content: center; align-items: center; z-index: 1000;
+    opacity: 0; pointer-events: none; transition: all 0.3s ease;
+}
+.modal-overlay.active { opacity: 1; pointer-events: auto; }
+.modal-box {
+    background: #111625; border: 2px solid #222b3d; border-radius: 20px; width: 100%; max-width: 400px; padding: 30px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5); position: relative; transform: scale(0.8); transition: all 0.3s ease;
+}
+.modal-overlay.active .modal-box { transform: scale(1); }
+.modal-close { position: absolute; top: 15px; right: 20px; font-size: 24px; color: #a0a5b5; cursor: pointer; }
+.modal-close:hover { color: #ff4a4a; }
+.modal-title { font-size: 24px; font-weight: bold; text-align: center; margin-bottom: 25px; color: #ff8da0; }
+.modal-group { margin-bottom: 15px; display: flex; flex-direction: column; gap: 5px; }
+.modal-group label { font-size: 13px; color: #a0a5b5; font-weight: bold; }
+.modal-input { background: #171d2b; border: 1px solid #222b3d; padding: 12px; border-radius: 10px; color: white; font-size: 15px; outline: none; }
+.modal-input:focus { border-color: #e96d83; }
+.modal-submit { background: #e96d83; color: white; border: none; padding: 14px; border-radius: 10px; width: 100%; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 15px; }
+.modal-submit:hover { background: #ff8da0; }
+.modal-toggle-text { text-align: center; font-size: 13px; margin-top: 15px; color: #a0a5b5; }
+.modal-toggle-text span { color: #e96d83; cursor: pointer; text-decoration: underline; }
+</style>
+</head>
+
+<body onclick="closeDropdownOutside(event)">
+
+<div id="banScreen">
+    <h1>🛑 ВЫ ЗАБАНЕНЫ</h1>
+    <p>Ваш профиль был заблокирован администратором проекта.</p>
+</div>
+
+<div class="top">
+<div class="logo" id="siteLogo">ПГО, ПОиП, ПКО</div>
+<div class="right-buttons">
+<button class="add-btn" onclick="addLaw()" id="addBtn">+ Добавить закон</button>
+<div class="avatar-btn" onclick="toggleDropdown(event)" id="avatarBtn">👤</div>
+<div class="user-dropdown" id="userDropdown">
+    <div class="dropdown-info" id="dropdownUserTitle">Гость</div>
+    <div id="dropdownItemsContainer"></div>
+</div>
+</div>
+</div>
+
+<div class="nav-menu">
+<button class="nav-btn active" id="btnWiki" onclick="switchPage('wiki')">ПГО, ПОиП, ПКО</button>
+<button class="nav-btn" id="btnPpp" onclick="switchPage('ppp')">ППП, ОПП, ПИЗ</button>
+<button class="nav-btn" id="btnOsp" onclick="switchPage('osp')">Спавн Семей/Организаций</button>
+<button class="nav-btn" id="btnPlayers" onclick="switchPage('players')">🔍 Поиск игроков</button>
+<a href="https://wiki.majestic-rp.ru/ru/map/game-zones?mapType=satellite" target="_blank" class="nav-btn">🗺️ Карта игровых зон</a>
+</div>
+
+<input id="search" class="search" placeholder="Поиск..." onkeyup="render()">
+
+<div id="mainContent">
+    <div class="columns" id="columnsContainer"></div>
+</div>
+
+<div class="modal-overlay" id="authModal">
+    <div class="modal-box">
+        <div class="modal-close" onclick="closeModal('authModal')">✖</div>
+        <div class="modal-title" id="authModalTitle">Вход в аккаунт</div>
+        <div class="modal-group" id="regNameGroup" style="display: none;">
+            <label>Игровой Никнейм</label>
+            <input type="text" id="authUsername" class="modal-input" placeholder="Roberto_Gold">
+        </div>
+        <div class="modal-group">
+            <label>Электронная почта</label>
+            <input type="email" id="authEmail" class="modal-input" placeholder="example@mail.com">
+        </div>
+        <div class="modal-group">
+            <label>Пароль</label>
+            <input type="password" id="authPassword" class="modal-input" placeholder="••••••••">
+        </div>
+        <button class="modal-submit" id="authSubmitBtn" onclick="submitAuth()">Войти</button>
+        <div class="modal-toggle-text" id="authToggleContainer"></div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="profileModal">
+    <div class="modal-box">
+        <div class="modal-close" onclick="closeModal('profileModal')">✖</div>
+        <div class="modal-title">Мой Профиль</div>
+        <div class="modal-group"> <label>Ваша фракция</label> <input type="text" id="profFraction" class="modal-input"> </div>
+        <div class="modal-group"> <label>Ранг / Должность</label> <input type="text" id="profRank" class="modal-input"> </div>
+        <div class="modal-group"> <label>Ваш Discord</label> <input type="text" id="profDiscord" class="modal-input"> </div>
+        <button class="modal-submit" onclick="submitProfileUpdate()">Сохранить профиль</button>
+    </div>
+</div>
+
+<script>
+const SUPABASE_URL = "https://lukwzixjtiznrmhmtxic.supabase.co";
+const SUPABASE_KEY = "sb_publishable_7SQf4aNFFQbUoe1lhjmAVQ_4FjHg1yl";
+const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true } });
+
+let currentPage = 'wiki'; 
+let localLawsArray = []; 
+let localProfilesArray = [];
+let currentUser = null;
+let myProfileData = null;
+
+let isSiteAdmin = false;
+const ADMIN_LOGIN = "robertoADMN";
+const ADMIN_PASSWORD = "000000";
+
+let currentAuthMode = 'login'; 
+
+function toggleDropdown(e) { e.stopPropagation(); document.getElementById('userDropdown').classList.toggle('active'); }
+function closeDropdownOutside(e) { document.getElementById('userDropdown').classList.remove('active'); }
+function openAuthModal(mode) { toggleAuthMode(mode); document.getElementById('authModal').classList.add('active'); }
+function openProfileModal() {
+    if(!myProfileData) return;
+    document.getElementById('profFraction').value = myProfileData.fraction || '';
+    document.getElementById('profRank').value = myProfileData.rank || '';
+    document.getElementById('profDiscord').value = myProfileData.discord || '';
+    document.getElementById('profileModal').classList.add('active');
+}
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+function toggleAuthMode(mode) {
+    currentAuthMode = mode;
+    const nameGroup = document.getElementById('regNameGroup');
+    const title = document.getElementById('authModalTitle');
+    const submitBtn = document.getElementById('authSubmitBtn');
+    const toggleContainer = document.getElementById('authToggleContainer');
+
+    if(mode === 'login') {
+        title.innerText = "Вход в аккаунт"; nameGroup.style.display = "none"; submitBtn.innerText = "Войти";
+        toggleContainer.innerHTML = `Нет аккаунта? <span onclick="toggleAuthMode('register')">Создать аккаунт</span><br><br><span onclick="toggleAuthMode('admin')" style="color:#a0a5b5; font-size:11px;">Вход для главного Администратора</span>`;
+    } else if (mode === 'register') {
+        title.innerText = "Регистрация"; nameGroup.style.display = "flex"; submitBtn.innerText = "Зарегистрироваться";
+        toggleContainer.innerHTML = `Уже есть аккаунт? <span onclick="toggleAuthMode('login')">Войти</span>`;
+    } else if (mode === 'admin') {
+        title.innerText = "Панель Создателя"; nameGroup.style.display = "flex"; nameGroup.querySelector('label').innerText = "Логин админа";
+        document.getElementById('authUsername').placeholder = "Введите логин"; submitBtn.innerText = "Войти как Админ";
+        toggleContainer.innerHTML = `<span onclick="toggleAuthMode('login')">Назад ко входу</span>`;
+    }
+}
+
+async function submitAuth() {
+    const email = document.getElementById('authEmail').value;
+    const password = document.getElementById('authPassword').value;
+    const username = document.getElementById('authUsername').value;
+
+    if(currentAuthMode === 'admin') {
+        if(username === ADMIN_LOGIN && password === ADMIN_PASSWORD) {
+            isSiteAdmin = true;
+            alert("Вы вошли как главный Администратор сайта!");
+            closeModal('authModal'); checkUser();
+        } else { alert("Неверные данные создателя!"); }
+        return;
+    }
+
+    if(currentAuthMode === 'register') {
+        if(!username) { alert("Укажите игровой ник!"); return; }
+        let { data, error } = await supabaseClient.auth.signUp({ email, password });
+        if(error) { alert(error.message); return; }
+        if(data.user) {
+            await supabaseClient.from('profiles').insert([{ id: data.user.id, username, fraction: 'Нет', rank: 'Нет', discord: '@', is_banned: false }]);
+            alert("Регистрация успешна! Войдите в профиль."); toggleAuthMode('login');
+        }
+    } else {
+        let { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if(error) { alert(error.message); return; }
+        closeModal('authModal'); checkUser();
+    }
+}
+
+async function handleLogout() {
+    await supabaseClient.auth.signOut();
+    currentUser = null; myProfileData = null; isSiteAdmin = false;
+    alert("Вы вышли из системы"); checkUser();
+}
+
+async function checkUser() {
+    let { data } = await supabaseClient.auth.getUser();
+    const dropdownTitle = document.getElementById('dropdownUserTitle');
+    const dropdownItems = document.getElementById('dropdownItemsContainer');
+    const avatarBtn = document.getElementById('avatarBtn');
+
+    if(data?.user) {
+        currentUser = data.user;
+        let { data: prof } = await supabaseClient.from('profiles').select('*').eq('id', currentUser.id).single();
+        if(prof) {
+            if(prof.is_banned) {
+                document.getElementById('banScreen').style.display = 'flex';
+                await supabaseClient.auth.signOut();
+                return;
+            }
+            myProfileData = prof;
+            dropdownTitle.innerText = prof.username;
+            avatarBtn.innerText = prof.username[0].toUpperCase();
+        }
+        dropdownItems.innerHTML = `<div class="dropdown-item" onclick="openProfileModal()">👤 Настройки профиля</div><div class="dropdown-item" onclick="handleLogout()" style="color:#ff4a4a;">🚪 Выйти</div>`;
+    } else if (isSiteAdmin) {
+        dropdownTitle.innerText = "Администратор";
+        avatarBtn.innerText = "👑";
+        dropdownItems.innerHTML = `<div class="dropdown-item" onclick="handleLogout()" style="color:#ff4a4a;">🚪 Выйти из панели</div>`;
+    } else {
+        dropdownTitle.innerText = "Гость";
+        avatarBtn.innerText = "👤";
+        dropdownItems.innerHTML = `<div class="dropdown-item" onclick="openAuthModal('login')">🔑 Войти / Создать</div>`;
+    }
+    render();
+}
+
+async function submitProfileUpdate() {
+    const fraction = document.getElementById('profFraction').value;
+    const rank = document.getElementById('profRank').value;
+    const discord = document.getElementById('profDiscord').value;
+    await supabaseClient.from('profiles').update({ fraction, rank, discord }).eq('id', currentUser.id);
+    closeModal('profileModal'); checkUser(); if(currentPage === 'players') loadProfiles();
+}
+
+async function toggleBanUser(profileId, currentBanStatus) {
+    if(!confirm(currentBanStatus ? "Разблокировать этого пользователя?" : "Заблокировать?")) return;
+    await supabaseClient.from('profiles').update({ is_banned: !currentBanStatus }).eq('id', profileId);
+    loadProfiles();
+}
+
+function switchPage(page) {
+    currentPage = page;
+    document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+    document.getElementById('search').placeholder = page === 'players' ? "Поиск по никнейму или фракции..." : "Поиск...";
+
+    if(page === 'wiki') { document.getElementById('btnWiki').classList.add('active'); document.getElementById('siteLogo').innerText = "ПГО, ПОиП, ПКО"; }
+    else if(page === 'ppp') { document.getElementById('btnPpp').classList.add('active'); document.getElementById('siteLogo').innerText = "Правила и базы данных"; }
+    else if(page === 'osp') { document.getElementById('btnOsp').classList.add('active'); document.getElementById('siteLogo').innerText = "Спавн Семей/Организаций"; }
+    else { document.getElementById('btnPlayers').classList.add('active'); document.getElementById('siteLogo').innerText = "Список игроков"; loadProfiles(); }
+    render();
+}
+
+async function loadProfiles() { let { data } = await supabaseClient.from('profiles').select('*'); localProfilesArray = data || []; render(); }
+async function loadLawsFromCloud() { let { data } = await supabaseClient.from('laws').select('*'); localLawsArray = data || []; render(); }
+
+async function addLaw(){
+    if(!isSiteAdmin) return;
+    let code = "", choice = "";
+    
+    if(currentPage === 'wiki') {
+        choice = prompt("Кодекс:\n1 - ПГО\n2 - ПОиП\n3 - ПКО");
+        if(choice==="1") code="ПГО"; if(choice==="2") code="ПОиП"; if(choice==="3") code="ПКО";
+    } else if(currentPage === 'ppp') {
+        choice = prompt("Раздел:\n1 - ППП\n2 - ОПП\n3 - ПИЗ");
+        if(choice==="1") code="ППП"; if(choice==="2") code="ОПП"; if(choice==="3") code="ПИЗ";
+    } else if(currentPage === 'osp') {
+        choice = prompt("Тип:\n1 - Крайм Организации\n2 - Семьи\n3 - Гос. Организации");
+        if(choice==="1") code="Крайм Организации"; if(choice==="2") code="Семьи"; if(choice==="3") code="Гос. Организации";
+    }
+    
+    if(!code) return;
+    let title = prompt("Название:"); 
+    let text = prompt("Текст:");
+    // Запрашиваем картинку для любого раздела
+    let image = prompt("Вставьте прямую ссылку на картинку (начинается с https://):");
+    
+    await supabaseClient.from('laws').insert([{ code, title, text, category: currentPage, image: image }]); 
+    loadLawsFromCloud();
+}
+
+async function editLaw(id) {
+    if(!isSiteAdmin) return;
+    let currentLaw = localLawsArray.find(law => law.id === id); if(!currentLaw) return;
+    let newTitle = prompt("Название:", currentLaw.title); let newText = prompt("Текст:", currentLaw.text);
+    await supabaseClient.from('laws').update({ title: newTitle, text: newText }).eq('id', id); loadLawsFromCloud();
+}
+async function deleteLaw(id){
+    if(!isSiteAdmin || !confirm("Удалить?")) return;
+    await supabaseClient.from('laws').delete().eq('id', id); loadLawsFromCloud();
+}
+
+function render(){
+    document.getElementById("addBtn").style.display = isSiteAdmin ? "block" : "none";
+    let search = document.getElementById("search").value.toLowerCase();
+    let container = document.getElementById("mainContent");
+
+    if(currentPage === 'wiki' || currentPage === 'ppp' || currentPage === 'osp') {
+        let currentColumns = [];
+        if(currentPage === 'wiki') currentColumns = ["ПГО", "ПОиП", "ПКО"];
+        else if(currentPage === 'ppp') currentColumns = ["ППП", "ОПП", "ПИЗ"];
+        else if(currentPage === 'osp') currentColumns = ["Крайм Организации", "Семьи", "Гос. Организации"];
+        
+        let colsHtml = `<div class="columns">`;
+        currentColumns.forEach(code => { colsHtml += `<div class="column"><h2>${code}</h2><div id="col-${code}"></div></div>`; });
+        colsHtml += `</div>`; container.innerHTML = colsHtml;
+
+        localLawsArray
+            .filter(law => (law.category === currentPage)) 
+            .filter(law => search === "" || law.title.toLowerCase().includes(search) || law.text.toLowerCase().includes(search))
+            .forEach(law => {
+                let columnDiv = document.getElementById(`col-${law.code}`);
+                if(columnDiv) {
+                    let imageUrl = law.image || ""; 
+                    // Диагностика: если картинка не отображается, смотрите в консоль браузера (F12)
+                    if(imageUrl && imageUrl.startsWith('http')) {
+                        console.log("Отрисовка картинки для:", law.title, imageUrl);
+                    }
+                    
+                    let imageHtml = (imageUrl && imageUrl.startsWith('http')) 
+                        ? `<img src="${imageUrl}" style="width:100%; border-radius:8px; margin-top:10px; display:block;">` 
+                        : "";
+
+                    columnDiv.innerHTML += `
+                        <div class="card">
+                            ${isSiteAdmin ? `
+                                <div class="actions">
+                                    <span class="edit-btn" onclick="editLaw(${law.id})">✏️</span>
+                                    <span class="delete-btn" onclick="deleteLaw(${law.id})" style="color:#ff4a4a;">✖</span>
+                                </div>
+                            ` : ""}
+                            <div class="card-title">${law.title}</div> 
+                            <div>${law.text}</div>
+                            ${imageHtml}
+                        </div>
+                    `;
+                }
+            });
+    } else if(currentPage === 'players') {
+        let tableHtml = `<table class="profile-table"><thead><tr><th>Игровой Никнейм</th><th>Фракция</th><th>Ранг / Должность</th><th>Discord</th><th>Статус</th>${isSiteAdmin ? '<th>Управление</th>' : ''}</tr></thead><tbody>`;
+        let filteredProfiles = localProfilesArray.filter(prof => search === "" || prof.username.toLowerCase().includes(search) || (prof.fraction && prof.fraction.toLowerCase().includes(search)));
+        if(filteredProfiles.length === 0) tableHtml += `<tr><td colspan="${isSiteAdmin ? 6 : 5}" style="text-align:center; color:#a0a5b5;">Игроки не найдены...</td></tr>`;
+        filteredProfiles.forEach(prof => {
+            let statusText = prof.is_banned ? '<span style="color:#ff4a4a; font-weight:bold;">ЗАБАНЕН</span>' : '<span style="color:#4aff4a;">Активен</span>';
+            tableHtml += `<tr><td style="font-weight:bold; color:#ff8da0;">${prof.username}</td><td>🏢 ${prof.fraction || 'Нет'}</td><td>🎖️ ${prof.rank || 'Нет'}</td><td>📱 ${prof.discord || '-'}</td><td>${statusText}</td>${isSiteAdmin ? `<td><button class="ban-action-btn ${prof.is_banned ? 'unban' : ''}" onclick="toggleBanUser('${prof.id}', ${prof.is_banned})">${prof.is_banned ? 'Разбанить' : '🛑 Бан'}</button></td>` : ''}</tr>`;
+        });
+        tableHtml += `</tbody></table>`;
+        container.innerHTML = tableHtml;
+    }
+}
+
+supabaseClient.auth.onAuthStateChange(() => { checkUser(); });
+checkUser(); loadLawsFromCloud();
+</script>
+</body>
+</html>
